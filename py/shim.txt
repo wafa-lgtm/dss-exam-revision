@@ -1,0 +1,227 @@
+import sys, io, json, types, math, traceback, ast, os
+_VIEW=[]; _W={}; _STACK=[_VIEW]; _SS={}
+class _Stop(Exception): pass
+def _clean(o):
+    if isinstance(o,dict): return {str(k):_clean(v) for k,v in o.items()}
+    if isinstance(o,(list,tuple,set)): return [_clean(v) for v in o]
+    if hasattr(o,'tolist'): return _clean(o.tolist())
+    if hasattr(o,'item'): o=o.item()
+    if isinstance(o,float) and (math.isnan(o) or math.isinf(o)): return None
+    if o is None or isinstance(o,(int,float,str,bool)): return o
+    return str(o)
+def _fmt(v):
+    if isinstance(v,float): return str(int(v)) if v==int(v) and abs(v)<1e15 else f"{v:.4f}".rstrip('0').rstrip('.')
+    return str(v)
+def _table(df):
+    if hasattr(df,'to_frame') and not hasattr(df,'columns'): df=df.to_frame()
+    if not hasattr(df,'columns'):
+        import pandas as pd; df=pd.DataFrame(df)
+    h=df.head(60)
+    return dict(t='table',cols=[str(c) for c in h.columns],idx=[str(i) for i in h.index],rows=[[_fmt(_clean(v)) for v in r] for r in h.values.tolist()])
+class _Box:
+    def __init__(s,kids): s.k=kids
+    def __enter__(s): _STACK.append(s.k); return s
+    def __exit__(s,*a): _STACK.pop(); return False
+    def _a(s,**n): s.k.append(_clean(n))
+    def title(s,x,**k): s._a(t='h1',x=str(x))
+    def header(s,x,**k): s._a(t='h2',x=str(x))
+    def subheader(s,x,**k): s._a(t='h3',x=str(x))
+    def text(s,x,**k): s._a(t='p',x=str(x))
+    def caption(s,x,**k): s._a(t='cap',x=str(x))
+    def markdown(s,x,**k): s._a(t='p',x=str(x))
+    def latex(s,x,**k): s._a(t='code',x=str(x))
+    def code(s,x,*a,**k): s._a(t='code',x=str(x))
+    def divider(s): s._a(t='hr')
+    def write(s,*xs,**k):
+        for x in xs:
+            if hasattr(x,'columns') or hasattr(x,'to_frame'): s.dataframe(x)
+            elif isinstance(x,_Fig): s.plotly_chart(x)
+            elif isinstance(x,(dict,list)): s._a(t='code',x=str(x))
+            else: s._a(t='p',x=_fmt(x))
+    def dataframe(s,data=None,**k): s._a(**_table(data))
+    def table(s,data=None,**k): s._a(**_table(data))
+    def metric(s,label,value,delta=None,**k): s._a(t='metric',l=str(label),x=_fmt(value),d=None if delta is None else _fmt(delta))
+    def success(s,x,**k): s._a(t='box',c='ok',x=str(x))
+    def info(s,x,**k): s._a(t='box',c='info',x=str(x))
+    def warning(s,x,**k): s._a(t='box',c='warn',x=str(x))
+    def error(s,x,**k): s._a(t='box',c='err',x=str(x))
+    def container(s,**k): c=[]; s.k.append(dict(t='group',k=c)); return _Box(c)
+    def expander(s,label,expanded=False,**k): c=[]; s.k.append(dict(t='exp',l=str(label),k=c)); return _Box(c)
+    def columns(s,spec,**k):
+        n=spec if isinstance(spec,int) else len(spec); cs=[[] for _ in range(n)]
+        s.k.append(dict(t='cols',k=cs)); return [_Box(c) for c in cs]
+    def tabs(s,names):
+        cs=[[] for _ in names]; s.k.append(dict(t='tabs',l=[str(n) for n in names],k=cs)); return [_Box(c) for c in cs]
+    def _w(s,kind,label,default,key=None,**n):
+        i=str(key or label)+'|'+kind; v=_W.get(i,default); s._a(t='w',kind=kind,l=str(label),id=i,v=v,**n); return v
+    def selectbox(s,label,options,index=0,key=None,**k):
+        o=list(options); v=s._w('select',label,o[index or 0],key,o=o); return next((x for x in o if str(x)==str(v)),o[0])
+    def radio(s,label,options,index=0,key=None,**k):
+        o=list(options); v=s._w('radio',label,o[index or 0],key,o=o); return next((x for x in o if str(x)==str(v)),o[0])
+    def multiselect(s,label,options,default=None,key=None,**k):
+        o=list(options); v=s._w('multi',label,list(default or []),key,o=o); return [x for x in o if str(x) in [str(y) for y in v]]
+    def number_input(s,label,min_value=None,max_value=None,value='min',step=None,key=None,**k):
+        if value=='min': value=min_value if min_value is not None else 0.0
+        f=isinstance(value,float); v=s._w('number',label,value,key,step=step,min=min_value,max=max_value); return float(v) if f else int(float(v))
+    def slider(s,label,min_value=None,max_value=None,value=None,step=None,key=None,**k):
+        lo=0 if min_value is None else min_value; hi=(1.0 if isinstance(lo,float) else 100) if max_value is None else max_value
+        value=lo if value is None else value; f=any(isinstance(z,float) for z in (lo,hi,value))
+        v=s._w('slider',label,value,key,min=lo,max=hi,step=step or (0.01 if f else 1)); return float(v) if f else int(float(v))
+    def text_input(s,label,value='',key=None,**k): return str(s._w('text',label,value,key))
+    def checkbox(s,label,value=False,key=None,**k): return bool(s._w('check',label,value,key))
+    toggle=checkbox
+    def button(s,label,key=None,**k): return bool(s._w('button',label,False,key))
+    def plotly_chart(s,fig,use_container_width=True,**k):
+        if not isinstance(fig,_Fig): raise TypeError('st.plotly_chart needs a figure made with px (plotly.express)')
+        s._a(t='fig',data=fig.data,layout=fig.layout)
+    def _quick(s,data,kind,x=None,y=None):
+        import pandas as pd
+        d=data.to_frame() if hasattr(data,'to_frame') and not hasattr(data,'columns') else data if hasattr(data,'columns') else pd.DataFrame(data)
+        xs=list(d[x]) if x else list(d.index); ys=[y] if isinstance(y,str) else list(y) if y else [c for c in d.columns if c!=x and pd.api.types.is_numeric_dtype(d[c])]
+        s._a(t='fig',data=[dict(type='bar' if kind=='bar' else 'scatter',name=str(c),x=xs,y=list(d[c])) for c in ys],layout={'barmode':'group'})
+    def bar_chart(s,data=None,x=None,y=None,**k): s._quick(data,'bar',x,y)
+    def line_chart(s,data=None,x=None,y=None,**k): s._quick(data,'line',x,y)
+class _Root(_Box):
+    @property
+    def k(s): return _STACK[-1]
+    @k.setter
+    def k(s,v): pass
+_root=_Root(None)
+_st=types.ModuleType('streamlit'); _st.__version__='1.40 (mini version for learning)'
+for _n in dir(_Box):
+    if not _n.startswith('_'): setattr(_st,_n,getattr(_root,_n))
+_st.set_page_config=lambda *a,**k:None
+def _cd(f=None,**k): return f if callable(f) else (lambda g:g)
+_st.cache_data=_cd; _st.cache_resource=_cd; _st.session_state=_SS
+def _stop(): raise _Stop()
+_st.stop=_stop; _st.rerun=lambda:None
+_SIDE=[]; _st.sidebar=_Box(_SIDE)
+sys.modules['streamlit']=_st
+class _Fig:
+    def __init__(s,data,layout): s.data=data; s.layout=layout
+    def update_layout(s,d=None,**k):
+        for a,b in {**(d or {}),**k}.items():
+            if a=='title' and isinstance(b,str): b={'text':b}
+            if a.endswith('_title') and a[1:5]=='axis': s.layout.setdefault(a[:5],{})['title']={'text':b}
+            else: s.layout[a]=b
+        return s
+    def update_traces(s,**k):
+        for t in s.data: t.update(k)
+        return s
+    def show(s,*a,**k): _root._a(t='fig',data=s.data,layout=s.layout)
+def _col(df,c):
+    if c is None: return None
+    if isinstance(c,str):
+        if df is None or c not in df.columns: raise ValueError(f"Value of a chart argument is not the name of a column in 'data_frame'. Expected one of {list(getattr(df,'columns',[]))} but received: {c}")
+        return list(df[c])
+    return list(c)
+def _lay(title,labels,x,y,**k):
+    L=labels or {}; n=lambda c: L.get(c,c) if isinstance(c,str) else ''
+    return {**({'title':{'text':title}} if title else {}),'xaxis':{'title':{'text':n(x)}},'yaxis':{'title':{'text':n(y)}},**k}
+def _mk(df,kind,x,y,color,text,labels,size=None,**tr):
+    X,Y,C,T,S=_col(df,x),_col(df,y),_col(df,color),_col(df,text),_col(df,size)
+    n=len(X if X is not None else Y)
+    if X is None: X=[1]*n if kind=='bar' else list(range(n))
+    if Y is None: Y=[1]*n if kind=='bar' else list(range(n))
+    def one(ix,name=None):
+        t=dict(type='bar' if kind=='bar' else 'scatter',x=[X[i] for i in ix],y=[Y[i] for i in ix],**tr)
+        if name is not None: t['name']=str(name)
+        if T is not None: t['text']=[str(T[i]) for i in ix]
+        if S is not None: m=max(S) or 1; t['marker']={'size':[8+28*S[i]/m for i in ix]}
+        return t
+    if C is None: return [one(range(n))]
+    if all(isinstance(v,(int,float)) and not isinstance(v,bool) for v in C):
+        t=one(range(n)); t['marker']={**t.get('marker',{}),'color':C,'showscale':True}; return [t]
+    return [one([i for i in range(n) if C[i]==g],g) for g in dict.fromkeys(C)]
+def _bar(data_frame=None,x=None,y=None,color=None,text=None,barmode='relative',title=None,labels=None,orientation=None,hover_name=None,hover_data=None,color_discrete_map=None,color_discrete_sequence=None,text_auto=False,range_y=None,height=None,width=None,template=None,opacity=None):
+    d=_mk(data_frame,'bar',x,y,color,text,labels,**({'orientation':'h'} if orientation=='h' else {}))
+    for i,t in enumerate(d):
+        if text_auto: t['texttemplate']='%{y}'
+        if color_discrete_map and t.get('name') in color_discrete_map: t['marker']={'color':color_discrete_map[t['name']]}
+        elif color_discrete_sequence: t['marker']={'color':color_discrete_sequence[i%len(color_discrete_sequence)]}
+    return _Fig(d,_lay(title,labels,x if x else 'count',y if y else 'count',barmode=barmode,**({'yaxis_range':range_y} if range_y else {})))
+def _scatter(data_frame=None,x=None,y=None,color=None,text=None,size=None,symbol=None,title=None,labels=None,hover_name=None,hover_data=None,color_discrete_map=None,color_discrete_sequence=None,trendline=None,height=None,width=None,template=None,opacity=None,range_x=None,range_y=None):
+    d=_mk(data_frame,'scatter',x,y,color,text,labels,size,mode='markers+text' if text else 'markers',textposition='top center')
+    return _Fig(d,_lay(title,labels,x,y))
+def _line(data_frame=None,x=None,y=None,color=None,text=None,markers=False,title=None,labels=None,**k):
+    return _Fig(_mk(data_frame,'line',x,y,color,text,labels,mode='lines+markers' if markers else 'lines'),_lay(title,labels,x,y))
+def _pie(data_frame=None,names=None,values=None,title=None,hole=None,**k):
+    N,V=_col(data_frame,names),_col(data_frame,values)
+    return _Fig([dict(type='pie',labels=N,values=V if V else [1]*len(N),hole=hole or 0)],{'title':{'text':title}} if title else {})
+def _hist(data_frame=None,x=None,y=None,color=None,nbins=None,title=None,labels=None,**k):
+    X=_col(data_frame,x)
+    if X and isinstance(X[0],(int,float)):
+        lo,hi=min(X),max(X); b=nbins or 10; w=(hi-lo)/b or 1; c=[0]*b
+        for v in X: c[min(int((v-lo)/w),b-1)]+=1
+        d=[dict(type='bar',x=[lo+w*(i+.5) for i in range(b)],y=c,width=[w]*b)]
+    else:
+        g=list(dict.fromkeys(X)); d=[dict(type='bar',x=g,y=[X.count(v) for v in g])]
+    return _Fig(d,_lay(title,labels,x,'count',bargap=0))
+_px=types.ModuleType('plotly.express')
+for a,b,c in (('bar',_bar,0),('scatter',_scatter,0),('line',_line,0),('pie',_pie,0),('histogram',_hist,0)):
+    b.__name__=a; b.__qualname__=a; setattr(_px,a,b)
+_pl=types.ModuleType('plotly'); _pl.express=_px; _pl.__version__='5.24 (mini version for learning)'
+sys.modules['plotly']=_pl; sys.modules['plotly.express']=_px
+class _Bad(Exception): pass
+def _need(c,m='Not yet.'):
+    if not c: raise _Bad(m)
+def _close(a,b,tol=0.01):
+    try: return abs(float(a)-float(b))<=tol
+    except Exception: return False
+_FILES={}
+def _tip(t,m,src):
+    if t=='IndentationError' or t=='TabError': return "Python uses spaces to know what is inside a block. After a line ending with : the next line must start with 4 spaces, and lines of the same block must line up."
+    if t=='SyntaxError': return "Python cannot read this line. Look for a missing : after if / for / def, a missing ) or ], or a quote you forgot to close. The real mistake is sometimes on the line just above."
+    if t=='NameError': return "You used a name Python has never seen. Check the spelling (capital letters count), check that you created it before this line, and put quotes around text."
+    if t=='KeyError': return "That key or column name does not exist. Names must match exactly: capitals, spaces and spelling."
+    if t=='IndexError': return "You asked for a position that is not in the list. The first item is [0], the last is [-1]."
+    if t=='ZeroDivisionError': return "You divided by zero. In min-max this happens when max and min are equal."
+    if t=='FileNotFoundError': return "No file with that name. Here you have: "+", ".join(_FILES)
+    if t=='ModuleNotFoundError': return "This library is not in this page. Here you have pandas, numpy, a mini streamlit and a mini plotly.express."
+    if t=='TypeError' and 'unexpected keyword' in m: return "You passed an option this function does not have. Remove it, or check its name."
+    if t=='TypeError': return "You mixed types that do not go together, for example text + number. Turn a number into text with an f-string, or text into a number with float()."
+    if t=='ValueError': return "The type is right but the value is not acceptable. Read the message: it often lists what is allowed."
+    if t=='AttributeError': return "This object has no such method. Check the spelling after the dot."
+    return ""
+def _run(code,check,widgets):
+    global _W
+    _W=json.loads(widgets) if widgets else {}
+    if not widgets: _SS.clear()
+    _VIEW.clear(); _SIDE.clear(); del _STACK[1:]
+    os.chdir('/home/pyodide')
+    for n,c in _FILES.items():
+        with open(n,'w') as f: f.write(c)
+    out=io.StringIO(); ns={'__name__':'__main__','__file__':'/home/pyodide/app.py'}; R=dict(out='',err=None,ok=None,msg='')
+    def _input(*a): raise RuntimeError("input() is switched off here. Put the value in a variable, for example  p = 0.4")
+    ns['input']=_input
+    o,e=sys.stdout,sys.stderr; sys.stdout=out; sys.stderr=out
+    try:
+        try: exec(compile(code,'app.py','exec'),ns)
+        except _Stop: pass
+        except BaseException as x:
+            t=type(x).__name__; line=getattr(x,'lineno',None) if isinstance(x,SyntaxError) else None
+            if line is None:
+                for f in traceback.extract_tb(x.__traceback__):
+                    if f.filename=='app.py': line=f.lineno
+            L=code.split('\n'); m=x.msg if isinstance(x,SyntaxError) else str(x)
+            R['err']=dict(t=t,m=m,line=line,src=L[line-1] if line and line<=len(L) else '',tip=_tip(t,m,code))
+        if _SIDE: _VIEW.insert(0,dict(t='side',k=list(_SIDE)))
+        if check and not R['err']:
+            C=dict(ns); C.update(need=_need,close=_close,OUT=out.getvalue(),SRC=code,VIEW=_VIEW,has=lambda *n:[_need(k in ns,f"I cannot find a variable or function named {k}. Names must match exactly.") for k in n])
+            def seen(t): return [n for n in _flat(_VIEW) if n.get('t')==t]
+            C['seen']=seen; C['_flat2']=_flat
+            s=sys.stdout; sys.stdout=io.StringIO()
+            try: exec(check,C); R['ok']=True
+            except _Bad as x: R['ok']=False; R['msg']=str(x)
+            except BaseException as x: R['ok']=False; R['msg']=f"Your code runs, but testing it gave {type(x).__name__}: {x}"
+            finally: sys.stdout=s
+        elif check: R['ok']=False
+    finally: sys.stdout,sys.stderr=o,e
+    R['out']=out.getvalue()[:12000]; R['view']=_VIEW
+    return json.dumps(R)
+def _flat(v):
+    for n in v:
+        if isinstance(n,list): yield from _flat(n)
+        else:
+            yield n
+            if 'k' in n: yield from _flat(n['k'])

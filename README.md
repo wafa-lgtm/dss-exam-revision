@@ -1,0 +1,14 @@
+# DSS exam coach
+
+Interactive revision site for the Decision Support System module (L3 ISIL, University of Algiers 1).
+
+- **Course**: 7 lessons from the lecture PDFs (decisions and DSS, decision analysis, trees and EV, EVPI/EVSI/EOL, utility, multi-criteria and dominance, SAW and AHP), with memory tricks and questions.
+- **Python**: 15 steps from `print` to writing every DSS formula, with real Python (Pyodide, pandas, numpy) running in the browser and a small Streamlit and Plotly imitation for the TPs.
+- **TPs**: TP2 to TP5 explained line by line, with exercises.
+- **Exercises**: 9 calculation types with new numbers each time, plus quick blanks.
+- **Mock exams** marked out of 20, flashcards with spaced review, formula sheet.
+
+> Remark, not confirmed: the code part may not be included in the 2027 DSS exam. The Python material is kept anyway.
+
+Open `index.html` through a web server (GitHub Pages works). Opening it as a local file will not run Python.
+Progress is saved in the browser only.
