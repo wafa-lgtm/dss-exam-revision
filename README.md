@@ -12,3 +12,5 @@ Interactive revision site for the Decision Support System module (L3 ISIL, Unive
 
 Open `index.html` through a web server (GitHub Pages works). Opening it as a local file will not run Python.
 Progress is saved in the browser only.
+
+Unofficial student revision site. The answers were calculated and tested, but they are not the teacher's official corrections.

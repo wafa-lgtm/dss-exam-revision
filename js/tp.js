@@ -151,12 +151,12 @@ eppi = sum(pay[s].[[max]]() * p[s] for s in states)
 evpi = eppi [[-]] best_ev
 print(pay)
 print("EVPI =", evpi)`)]},
-{id:'tp4f',title:'TP4 part 2, full: plant, 3 states',src:'TP4 part 2.pdf and your own scan',parts:[
+{id:'tp4f',title:'TP4 part 2, full: plant, 3 states',src:'TP4 part 2.pdf',parts:[
 tb(['','Low 0.25','Medium 0.45','High 0.30'],[['Expand','120','260','520'],['Maintain','180','240','300'],['P(favorable | state)','0.15','0.55','0.85']]),
-`<p>I checked your handwritten solution: EV 303 and 243, EPPI 318, EVPI 15, P(F) 0.54, P(U) 0.46, EVSI 0, Expand, do not buy. <b>All correct.</b> Two things to improve for the marks:</p><ul><li>Your tree puts favorable/unfavorable <b>after</b> the demand. The forecast comes <b>first</b>: square "buy or not", circle "favorable / unfavorable", square "Expand / Maintain", circle "Low / Medium / High".</li><li>You wrote the results 373.06 and 220.76 without the Bayes lines. Show them.</li></ul>`,
+`<p><b>Check your own solution:</b> EV 303 and 243, EPPI 318, EVPI 15, P(F) 0.54, P(U) 0.46, EVSI 0, Expand, do not buy. Two easy ways to lose marks here:</p><ul><li>Drawing favorable/unfavorable <b>after</b> the demand in the tree. The forecast comes <b>first</b>: square "buy or not", circle "favorable / unfavorable", square "Expand / Maintain", circle "Low / Medium / High".</li><li>Giving the results 373.06 and 220.76 without the Bayes lines. Show them.</li></ul>`,
 {w:'fulltree'},
 {t:'num',id:'tp4n3',q:'The missing Bayes lines. Forecast favorable, P(F) = 0.54.',f:[{l:'P(Low | F)',a:.0694,tol:.002},{l:'P(Medium | F)',a:.4583,tol:.003},{l:'P(High | F)',a:.4722,tol:.003},{l:'EV(Expand | F)',a:373.06,tol:1.5}],hint:'P(Low | F) = 0.25 × 0.15 / 0.54',sol:'<p>Low 0.0375/0.54 = 0.069. Medium 0.2475/0.54 = 0.458. High 0.255/0.54 = 0.472. They add up to 1.</p><p>EV(Expand | F) = 0.0694×120 + 0.4583×260 + 0.4722×520 = <b>373.06</b>.</p>'},
-trap('<p>When she asks "implement in Python", your code should <b>calculate</b> the values. In your TP4 report the numbers 303, 243, 15, 0 were typed by hand inside a matplotlib chart. The version below reads the three CSV files and calculates everything. TP5 also requires Streamlit, not matplotlib.</p>'),
+trap('<p>When she asks "implement in Python", your code should <b>calculate</b> the values. Typing 303, 243, 15, 0 by hand inside a chart is not an implementation. The version below reads the three CSV files and calculates everything. TP5 also requires Streamlit, not matplotlib.</p>'),
 run(PLANT3+`
 st.title("TP4 - Plant capacity")
 st.dataframe(pay)
@@ -170,7 +170,7 @@ say('<p>"Which chart is more adapted?" A <b>bar chart</b>: we compare a few sepa
 code('tp4d','Your turn. The three files are here. Calculate <code>evsi</code> (name it so) and show with <code>st.write</code> the final decision about the forecast.',PLANT3.split('# EVSI')[0]+'# EVSI: write it yourself\n',PLANT3+'st.write("Buy the forecast" if evsi > cost else "Do not buy the forecast")','has("evsi"); need(close(evsi,0,.01),f"evsi should be 0 here, you have {evsi}."); need("joint" in SRC or "fav" in SRC.split("# EVSI")[-1],"Calculate it from fav, do not type 0."); need(any("not" in n["x"].lower() for n in seen("p")),"Now write the decision with st.write.")','for each message: joint = p × likelihood, then max over the decisions.')]},
 {id:'tp5',title:'TP5: expected utility',src:'TP5 (Nov 17 update).pdf',parts:[
 `<p><b>What she wants:</b> the TP4 case again, with U(x) = √x: utilities, EU, decision, CE, and a <b>menu</b> in the Streamlit app. The two PDFs (16 and 17 November) differ only by a spelling correction.</p>`,
-trap('<p>There is no official correction of TP5 in your folder. The answers below are mine, calculated and tested in Python. Compare with a friend.</p>'),
+trap('<p>This is not an official correction of TP5. The answers below were calculated and tested in Python. Compare them with yours.</p>'),
 {t:'num',id:'tp5n',q:'Q1, Q2 and Q4 by hand, with a calculator. Expand 120 / 260 / 520, Maintain 180 / 240 / 300, probabilities 0.25 / 0.45 / 0.30.',f:[{l:'EU(Expand)',a:16.836,tol:.03},{l:'EU(Maintain)',a:15.522,tol:.03},{l:'CE(Expand)',a:283.44,tol:1.2},{l:'CE(Maintain)',a:240.92,tol:1.2},{l:'Q3, decision',o:['Expand','Maintain'],a:'Expand'}],hint:'√120 = 10.954, √260 = 16.125, √520 = 22.804',sol:'<p>EU(Expand) = 0.25×10.954 + 0.45×16.125 + 0.30×22.804 = <b>16.84</b>. EU(Maintain) = 0.25×13.416 + 0.45×15.492 + 0.30×17.321 = <b>15.52</b>.</p><p>CE = EU²: <b>283.4</b> and <b>240.9</b>. Risk premium: 303 - 283.4 = 19.6 and 243 - 240.9 = 2.1.</p><p>Decision: <b>Expand</b>, even for a risk-averse person, because 283.4 &gt; 240.9. But Expand has a premium about 9 times larger: it is the riskier one.</p>'},
 cf('tp5a','Q1 and Q2 with numpy.',`import pandas as pd, numpy as np
 pay = pd.read_csv("payoffs.csv")
