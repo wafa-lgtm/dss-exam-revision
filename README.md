@@ -2,6 +2,7 @@
 
 Interactive revision site for the Decision Support System module (L3 ISIL, University of Algiers 1).
 
+- **Learn by doing**: the TP4 calculations as ten small questions. Watch, then with help, then alone. The exam word (EV, EVPI, EVSI...) comes after the calculation.
 - **Course**: 7 lessons from the lecture PDFs (decisions and DSS, decision analysis, trees and EV, EVPI/EVSI/EOL, utility, multi-criteria and dominance, SAW and AHP), with memory tricks and questions.
 - **Python**: 15 steps from `print` to writing every DSS formula, with real Python (Pyodide, pandas, numpy) running in the browser and a small Streamlit and Plotly imitation for the TPs.
 - **TPs**: TP2 to TP5 explained line by line, with exercises.
