@@ -8,6 +8,7 @@ Interactive revision site for the Decision Support System module (L3 ISIL, Unive
 - **TPs**: TP2 to TP5 explained line by line, with exercises.
 - **Exercises**: 9 calculation types with new numbers each time, plus quick blanks.
 - **PDF**: `pdf/dss-formulas-and-examples.pdf`, every calculation with its law, steps, worked example and practice.
+- **TP5**: `pdf/tp5-explained.pdf` (with practice and solutions) and `pdf/tp5-solution.zip` (app and data files).
 - **Mock exams** marked out of 20, flashcards with spaced review, formula sheet.
 
 > Remark, not confirmed: the code part may not be included in the 2027 DSS exam. The Python material is kept anyway.
