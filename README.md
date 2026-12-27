@@ -7,6 +7,7 @@ Interactive revision site for the Decision Support System module (L3 ISIL, Unive
 - **Python**: 15 steps from `print` to writing every DSS formula, with real Python (Pyodide, pandas, numpy) running in the browser and a small Streamlit and Plotly imitation for the TPs.
 - **TPs**: TP2 to TP5 explained line by line, with exercises.
 - **Exercises**: 9 calculation types with new numbers each time, plus quick blanks.
+- **PDF**: `pdf/dss-formulas-and-examples.pdf`, every calculation with its law, steps, worked example and practice.
 - **Mock exams** marked out of 20, flashcards with spaced review, formula sheet.
 
 > Remark, not confirmed: the code part may not be included in the 2027 DSS exam. The Python material is kept anyway.
